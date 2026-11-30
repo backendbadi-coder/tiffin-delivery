@@ -8,48 +8,45 @@ import com.backendbadi.delivery.model.PartnerDelivery;
 import com.backendbadi.delivery.model.Rider;
 
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 /** Talks to the delivery partner's REST API using RestTemplate. */
 @Component
 public class DeliveryPartnerClient {
 
-    private final RestTemplate partnerRestTemplate;
+    private final RestClient partnerRestClient;
 
-    public DeliveryPartnerClient(RestTemplate partnerRestTemplate) {
-        this.partnerRestTemplate = partnerRestTemplate;
+    public DeliveryPartnerClient(RestClient partnerRestClient) {
+        this.partnerRestClient = partnerRestClient;
     }
 
-    /** POST: ask the partner for a rider. */
+    /** was: postForObject("/v1/deliveries", request, PartnerDelivery.class) */
     public PartnerDelivery bookDelivery(PartnerBookingRequest request) {
         try {
-            return partnerRestTemplate.postForObject("/v1/deliveries", request, PartnerDelivery.class);
+            return partnerRestClient.post().uri("/v1/deliveries").body(request).retrieve().body(PartnerDelivery.class);
         }
         catch (ResourceAccessException ex) {   // timeout, connection refused, ...
             throw new PartnerUnavailableException("Partner API not reachable: " + ex.getMessage());
         }
     }
 
-    /** GET with a URI variable: where is my delivery? */
+    /** was: getForObject("/v1/deliveries/{id}", PartnerDelivery.class, deliveryId) */
     public PartnerDelivery trackDelivery(String deliveryId) {
         try {
-            return partnerRestTemplate.getForObject("/v1/deliveries/{id}", PartnerDelivery.class, deliveryId);
+            return partnerRestClient.get().uri("/v1/deliveries/{id}", deliveryId).retrieve().body(PartnerDelivery.class);
         }
         catch (ResourceAccessException ex) {
             throw new PartnerUnavailableException("Partner API not reachable: " + ex.getMessage());
         }
     }
 
-    /** GET a JSON array: needs exchange(...) + ParameterizedTypeReference with RestTemplate. */
+    /** was: exchange("/v1/riders", GET, null, new ParameterizedTypeReference<List<Rider>>(){}).getBody() */
     public List<Rider> availableRiders() {
         try {
-            List<Rider> riders = partnerRestTemplate
-                    .exchange("/v1/riders", HttpMethod.GET, null, new ParameterizedTypeReference<List<Rider>>() {
-                    })
-                    .getBody();
+            List<Rider> riders = partnerRestClient.get().uri("/v1/riders").retrieve().body(new ParameterizedTypeReference<List<Rider>>() {
+            });
             return riders != null ? riders : List.of();
         }
         catch (ResourceAccessException ex) {
