@@ -3,6 +3,7 @@ package com.backendbadi.delivery.controller;
 import java.net.URI;
 import java.util.List;
 
+import com.backendbadi.delivery.client.DeliveryPartnerApi;
 import com.backendbadi.delivery.client.DeliveryPartnerClient;
 import com.backendbadi.delivery.model.DeliveryRequest;
 import com.backendbadi.delivery.model.PartnerBookingRequest;
@@ -24,26 +25,26 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/deliveries")
 public class DeliveryController {
 
-    private final DeliveryPartnerClient partnerClient;
+    private final DeliveryPartnerApi partnerClientApi;
 
-    public DeliveryController(DeliveryPartnerClient partnerClient) {
-        this.partnerClient = partnerClient;
+    public DeliveryController(DeliveryPartnerApi partnerClient) {
+        this.partnerClientApi = partnerClient;
     }
 
     @PostMapping
     public ResponseEntity<PartnerDelivery> book(@Valid @RequestBody DeliveryRequest request) {
-        PartnerDelivery delivery = partnerClient.bookDelivery(
+        PartnerDelivery delivery = partnerClientApi.bookDelivery(
                 new PartnerBookingRequest(request.orderId(), request.customerName().trim(), request.address().trim()));
         return ResponseEntity.created(URI.create("/api/deliveries/" + delivery.deliveryId())).body(delivery);
     }
 
     @GetMapping("/{deliveryId}")
     public PartnerDelivery track(@PathVariable String deliveryId) {
-        return partnerClient.trackDelivery(deliveryId);
+        return partnerClientApi.trackDelivery(deliveryId);
     }
 
     @GetMapping("/riders")
     public List<Rider> riders() {
-        return partnerClient.availableRiders();
+        return partnerClientApi.availableRiders();
     }
 }
