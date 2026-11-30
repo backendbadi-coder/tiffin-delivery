@@ -1,54 +1,153 @@
-# Tiffin Delivery (Spring Boot 4.1 + RestTemplate)
+# Tiffin Delivery (Spring Boot 4.2 + RestClient)
 
-A small Backend Badi project: our tiffin center books **delivery riders** through a delivery partner's REST API, using **RestTemplate**.
+Backend Badi demo that books **delivery riders** through a delivery partner REST API using
+**`RestClient`**. The app exposes its own delivery API and includes a simulated partner API
+on the same server, so no external services or databases are required.
 
-```
- Postman / curl
-      │
-      ▼
- /api/deliveries ──► DeliveryController ──► DeliveryPartnerClient ──RestTemplate──► /partner-api/v1/...
- (our API)                                   (X-Api-Key header,                       FakePartnerApiController
-                                              timeouts, logging,                      ("another company's server",
-                                              error handler)                           same app for the demo)
+```text
+Postman / curl
+      |
+      v
+GET /api/deliveries/*  --------------+
+POST /api/deliveries                 |
+                                     v
+                         DeliveryController
+                                     |
+                                     v
+                         DeliveryPartnerClient/DeliveryPartnerApi
+                                     |
+                         RestClient with:
+                         - X-Api-Key header
+                         - connection/read timeouts
+                         - request logging
+                         - HTTP error handling
+                                     |
+                                     v
+                         /partner-api/v1/*
+                                     |
+                                     v
+                         FakePartnerApiController
+                         (simulated partner server)
 ```
 
 | | |
 |---|---|
-| Spring Boot | 4.1.3 |
+| Spring Boot | 4.2.0 |
 | Java | 25 |
-| HTTP client | `RestTemplate` built with `RestTemplateBuilder` (`spring-boot-starter-restclient`) |
-| RestTemplate features used | `baseUri`, `defaultHeader`, `connectTimeout`/`readTimeout`, `ClientHttpRequestInterceptor`, `ResponseErrorHandler`, `postForObject`, `getForObject` with URI variables, `exchange` + `ParameterizedTypeReference` |
-| Database | none (the partner keeps the deliveries) |
+| HTTP client | `RestClient` built with `RestClient.Builder` (`spring-boot-starter-restclient`) |
+| REST APIs | `spring-boot-starter-webmvc` |
+| Validation | `spring-boot-starter-validation` |
+| Monitoring | Spring Boot Actuator |
+| Database | None (deliveries are kept in memory by the fake partner) |
+
+## What this project demonstrates
+
+- Building a configured `RestClient` with `RestClient.Builder`
+- Setting a partner base URI and API-key header once
+- Configuring partner calls with Spring Boot HTTP service groups
+- Logging partner method, URL, status, and elapsed time
+- Converting partner `4xx`/`5xx` responses into application exceptions
+- Mapping partner failures to RFC 7807 `ProblemDetail` responses
+- Calling an external-style API by HTTP while keeping it in-process for the demo
+- Using fluent `post().retrieve().body(...)` and `get().retrieve().body(...)` calls
+- Using `ParameterizedTypeReference` for JSON array responses
+- Testing `RestClient` calls with `MockRestServiceServer`
+- Using `MockMvc` and mocked partner clients in controller tests
+
+## API endpoints
+
+### Own application API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/deliveries` | Book a rider for a delivery |
+| `GET` | `/api/deliveries/{deliveryId}` | Track a delivery |
+| `GET` | `/api/deliveries/riders` | List available and unavailable riders |
+
+### Simulated partner API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/partner-api/v1/deliveries` | Create a partner delivery |
+| `GET` | `/partner-api/v1/deliveries/{id}` | Get partner delivery status |
+| `GET` | `/partner-api/v1/riders` | List partner riders |
+
+All partner endpoints require `X-Api-Key: tiffin-secret-key`.
 
 ## Run
 
-Requirements: JDK 25. Nothing else: the fake partner API runs inside the same app.
+Requirements: JDK 25 and Maven.
+
+The fake partner runs inside the application, so no Docker or database setup is needed.
 
 ```bash
 mvn spring-boot:run        # or run DeliveryApplication in IntelliJ
 ```
 
-| Try this | Result |
-|---|---|
-| `curl -i -X POST http://localhost:8080/api/deliveries -H "Content-Type: application/json" -d '{"orderId":1,"customerName":"Ravi","address":"Ameerpet, Hyderabad"}'` | **201**, rider Raju assigned, `deliveryId` `QR-101` |
-| `curl http://localhost:8080/api/deliveries/QR-101` | **200**, tracking info |
-| `curl http://localhost:8080/api/deliveries/riders` | **200**, JSON array of riders |
-| `curl -i http://localhost:8080/api/deliveries/QR-999` | **404** ProblemDetail (partner said 404) |
-| POST with `"address":"far away village"` | **503** after ~2 s (partner is slow → read timeout) |
-| Set `partner.api-key=wrong` and restart, then call any endpoint | **503** (partner answered 401) |
+Once started, the app listens on `http://localhost:8080`.
 
-The log shows every partner call:
-```
-Partner API POST http://localhost:8080/partner-api/v1/deliveries → 201 CREATED (35 ms)
+## Try it
+
+| Request | Result |
+|---|---|
+| `curl -i -X POST http://localhost:8080/api/deliveries -H "Content-Type: application/json" -d '{"orderId":1,"customerName":"Ravi","address":"Ameerpet, Hyderabad"}'` | **201**: rider Raju is assigned and `QR-101` is returned on the first booking |
+| `curl http://localhost:8080/api/deliveries/QR-101` | **200**: delivery tracking information |
+| `curl http://localhost:8080/api/deliveries/riders` | **200**: JSON array of partner riders |
+| `curl -i http://localhost:8080/api/deliveries/QR-999` | **404**: `ProblemDetail` response from partner not-found handling |
+| POST with `"address":"far away village"` | **503** after about 2 seconds: the simulated partner waits 3 seconds, exceeding the read timeout |
+| Set `partner.api-key=wrong` and restart, then call an endpoint | **503**: the partner rejects the request with `401` |
+| POST with missing or blank fields | **400**: Jakarta Bean Validation error |
+| `curl http://localhost:8080/actuator/health` | **200**: application health |
+
+The partner logging interceptor writes one entry per outbound call:
+
+```text
+Partner API POST http://localhost:8080/partner-api/v1/deliveries -> 201 CREATED (35 ms)
 ```
 
 **Windows PowerShell:** use `curl.exe` (not `curl`), and for the POST put the JSON in a file: `curl.exe -i -X POST http://localhost:8080/api/deliveries -H "Content-Type: application/json" --data "@delivery.json"`. Or use Postman.
+
+## Configuration
+
+Settings are in `src/main/resources/application.properties`.
+
+| Property | Default | Purpose |
+|---|---|---|
+| `server.port` | `8080` | Application port |
+| `partner.base-url` | `http://localhost:8080/partner-api` | Partner API base URI |
+| `partner.api-key` | `tiffin-secret-key` | Outbound `X-Api-Key` value |
+| `spring.http.clients.connect-timeout` | `2s` | Default HTTP client connection timeout |
+| `spring.http.clients.read-timeout` | `2s` | Default HTTP client response timeout |
+| `spring.http.serviceclient.partner.base-url` | `http://localhost:8080/partner-api` | Partner HTTP service-group base URL |
+| `spring.http.serviceclient.partner.read-timeout` | `2s` | Partner service-group response timeout |
+| `fake-partner.api-key` | `tiffin-secret-key` | API key expected by the fake partner |
+
+Changing `partner.api-key` causes outbound calls to receive `401` from the fake partner.
+The partner error handler converts that response to `503 Service Unavailable` for the own API.
+An address containing `far away` intentionally causes the partner to delay for 3 seconds.
+This can be used to demonstrate timeout behavior when timeout settings are wired into the HTTP client.
 
 ## Tests
 
 ```bash
 mvn clean verify
 ```
-- `DeliveryPartnerClientTest`: `@RestClientTest` + `MockRestServiceServer` pretends to be the partner (5 tests)
-- `DeliveryControllerTest`: our API with MockMvc, client mocked (4 tests)
-- `FakePartnerApiControllerTest`: the fake partner's API-key check (2 tests)
+
+| Test class | Coverage |
+|---|---|
+| `DeliveryPartnerClientTest` | Partner headers, JSON, URI variables, JSON arrays, 404/5xx, and timeout handling |
+| `DeliveryControllerTest` | Own API responses, validation, 404, and 503 `ProblemDetail` handling |
+| `FakePartnerApiControllerTest` | Fake partner API-key protection and successful booking |
+
+## Spring Boot 4.2 and RestClient migration
+
+This repository targets Spring Boot 4.2 and uses `RestClient` instead of `RestTemplate`.
+The partner API contract and application endpoints remain unchanged. Key migration differences:
+
+- `RestTemplateBuilder` is replaced by Spring Boot's `RestClient.Builder` and HTTP service groups
+- Partner HTTP group configuration uses `RestClientHttpServiceGroupConfigurer`
+- `baseUri(...)` is replaced by the partner service-group base URL configuration
+- `postForObject(...)`/`getForObject(...)` become fluent `post().retrieve().body(...)`/`get().retrieve().body(...)`
+- `exchange(...)` with `ParameterizedTypeReference` is replaced by the same type reference passed to `retrieve().body(...)`
+- `ResponseErrorHandler` is replaced by `RestClient.ResponseSpec.ErrorHandler`
+- `MockRestServiceServer` remains the partner-API testing mechanism
