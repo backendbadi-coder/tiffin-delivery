@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatusCode;
-import org.springframework.web.client.RestClient;
+import org.springframework.web.client.support.RestClientHttpServiceGroupConfigurer;
 
 /** The modern way: build a RestClient from Spring Boot's RestClient.Builder. */
 @Configuration(proxyBeanMethods = false)
@@ -15,12 +15,10 @@ import org.springframework.web.client.RestClient;
 public class PartnerClientConfig {
 
     @Bean
-    RestClient partnerRestTemplate(RestClient.Builder builder, PartnerProperties partner) {
-        return builder
-            .baseUrl(partner.baseUrl())                                          // was baseUri(...)
-            .defaultHeader("X-Api-Key", partner.apiKey())                        // same
-            .requestInterceptor(new PartnerLoggingInterceptor())                 // was additionalInterceptors(...)
-            .defaultStatusHandler(HttpStatusCode::isError, new PartnerErrorHandler()) // was errorHandler(...)
-            .build();
+    RestClientHttpServiceGroupConfigurer partnerGroupConfigurer() {
+        return groups -> groups.filterByName("partner")
+            .forEachClient((group, builder) -> builder
+            .requestInterceptor(new PartnerLoggingInterceptor())
+            .defaultStatusHandler(HttpStatusCode::isError, new PartnerErrorHandler()));
     }
 }
