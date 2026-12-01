@@ -38,6 +38,8 @@ POST /api/deliveries                 |
 | REST APIs | `spring-boot-starter-webmvc` |
 | Validation | `spring-boot-starter-validation` |
 | Monitoring | Spring Boot Actuator |
+| OpenTelemetry | `spring-boot-starter-opentelemetry` |
+| Local observability | Grafana OTLP LGTM stack (`compose.yaml`) |
 | Database | None (deliveries are kept in memory by the fake partner) |
 
 ## What this project demonstrates
@@ -53,6 +55,10 @@ POST /api/deliveries                 |
 - Using `ParameterizedTypeReference` for JSON array responses
 - Testing `RestClient` calls with `MockRestServiceServer`
 - Using `MockMvc` and mocked partner clients in controller tests
+- Exporting application traces, metrics, and logs over OTLP HTTP
+- Creating custom Micrometer observations with `@Observed`
+- Correlating Logback messages with trace and span IDs
+- Running a local Grafana observability stack with Docker Compose
 
 ## API endpoints
 
@@ -85,6 +91,54 @@ mvn spring-boot:run        # or run DeliveryApplication in IntelliJ
 ```
 
 Once started, the app listens on `http://localhost:8080`.
+
+## OpenTelemetry observability
+
+Start the local Grafana LGTM (Loki, Grafana, Tempo, and Mimir) container:
+
+```bash
+docker compose up -d
+```
+
+Then start the Spring Boot application in another terminal:
+
+```bash
+mvn spring-boot:run
+```
+
+Open `http://localhost:3000` for Grafana and `http://localhost:8080/actuator/health`
+for application health.
+
+The app sends traces, metrics, and logs to the OTLP HTTP endpoint
+`http://localhost:4318`. Spring Boot adds the signal-specific `/v1/traces`,
+`/v1/metrics`, and `/v1/logs` paths.
+
+| Signal | Spring Boot behavior |
+|---|---|
+| Traces | 100% request sampling creates a trace for each HTTP request and instrumented partner call |
+| Metrics | Observations are exported every 10 seconds |
+| Logs | Logback messages are exported by the OpenTelemetry appender and include trace correlation |
+| Tags | Every observation has the `region=hyderabad` low-cardinality key/value |
+
+The following custom observations are created by `@Observed` in
+`DeliveryPartnerClient`:
+
+- `tiffin.delivery.booking` (`contextualName: book-delivery`)
+- `tiffin.delivery.tracking` (`contextualName: track-delivery`)
+- `tiffin.delivery.riders` (`contextualName: available-riders`)
+
+These observations also include `partner=quickrider`. Console and exported logs include
+correlation values in the following format:
+
+```text
+[trace=<trace-id> span=<span-id>]
+```
+
+Stop the observability container with:
+
+```bash
+docker compose down
+```
 
 ## Try it
 
@@ -121,6 +175,14 @@ Settings are in `src/main/resources/application.properties`.
 | `spring.http.serviceclient.partner.base-url` | `http://localhost:8080/partner-api` | Partner HTTP service-group base URL |
 | `spring.http.serviceclient.partner.read-timeout` | `2s` | Partner service-group response timeout |
 | `fake-partner.api-key` | `tiffin-secret-key` | API key expected by the fake partner |
+| `management.opentelemetry.otlp.endpoint` | `http://localhost:4318` | OTLP HTTP base endpoint for traces, metrics, and logs |
+| `management.tracing.sampling.probability` | `1.0` | Trace sampling probability (`1.0` records every request) |
+| `management.otlp.metrics.export.step` | `10s` | Metrics export interval |
+| `management.observations.key-values.region` | `hyderabad` | Low-cardinality key/value added to observations |
+| `management.tracing.mdc.trace-id-key` | `trace` | MDC key used for trace IDs in console and logback logs |
+| `management.tracing.mdc.span-id-key` | `span` | MDC key used for span IDs in console and logback logs |
+| `management.observations.conventions` | `open-telemetry` | Uses OpenTelemetry semantic conventions for observations |
+| `management.observations.annotations.enabled` | `true` | Enables `@Observed` method instrumentation |
 
 Changing `partner.api-key` causes outbound calls to receive `401` from the fake partner.
 The partner error handler converts that response to `503 Service Unavailable` for the own API.
