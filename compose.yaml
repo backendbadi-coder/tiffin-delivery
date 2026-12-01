@@ -1,0 +1,9 @@
+name: tiffin-delivery
+
+services:
+  lgtm:
+    image: grafana/otel-lgtm:latest
+    ports:
+      - "127.0.0.1:3000:3000"   # Grafana UI
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP  ← Spring Boot sends here
