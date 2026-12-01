@@ -7,6 +7,7 @@ import com.backendbadi.delivery.model.PartnerBookingRequest;
 import com.backendbadi.delivery.model.PartnerDelivery;
 import com.backendbadi.delivery.model.Rider;
 
+import io.micrometer.observation.annotation.Observed;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
@@ -23,6 +24,9 @@ public class DeliveryPartnerClient {
     }
 
     /** was: postForObject("/v1/deliveries", request, PartnerDelivery.class) */
+    @Observed(name = "tiffin.delivery.booking",
+             contextualName = "book-delivery",
+             lowCardinalityKeyValues = { "partner", "quickrider" })
     public PartnerDelivery bookDelivery(PartnerBookingRequest request) {
         try {
             return partnerRestClient.post().uri("/v1/deliveries").body(request).retrieve().body(PartnerDelivery.class);
@@ -32,6 +36,9 @@ public class DeliveryPartnerClient {
         }
     }
 
+    @Observed(name = "tiffin.delivery.tracking",
+             contextualName = "track-delivery",
+             lowCardinalityKeyValues = { "partner", "quickrider" })
     /** was: getForObject("/v1/deliveries/{id}", PartnerDelivery.class, deliveryId) */
     public PartnerDelivery trackDelivery(String deliveryId) {
         try {
@@ -42,6 +49,9 @@ public class DeliveryPartnerClient {
         }
     }
 
+    @Observed(name = "tiffin.delivery.riders",
+             contextualName = "available-riders",
+             lowCardinalityKeyValues = { "partner", "quickrider" })
     /** was: exchange("/v1/riders", GET, null, new ParameterizedTypeReference<List<Rider>>(){}).getBody() */
     public List<Rider> availableRiders() {
         try {
