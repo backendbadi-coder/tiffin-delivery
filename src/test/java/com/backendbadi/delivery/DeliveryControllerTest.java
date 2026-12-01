@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.backendbadi.delivery.client.DeliveryPartnerClient;
+import com.backendbadi.delivery.client.DeliveryPartnerApi;
 import com.backendbadi.delivery.controller.DeliveryController;
 import com.backendbadi.delivery.exception.DeliveryNotFoundException;
 import com.backendbadi.delivery.exception.PartnerUnavailableException;
@@ -31,7 +31,7 @@ class DeliveryControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private DeliveryPartnerClient partnerClient;
+    private DeliveryPartnerApi partnerClient;
 
     @Test
     void bookingReturns201WithLocation() throws Exception {
