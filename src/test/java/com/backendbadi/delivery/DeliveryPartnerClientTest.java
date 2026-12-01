@@ -46,6 +46,8 @@ import org.springframework.test.web.client.MockRestServiceServer;
         "partner.read-timeout=1s" })
 class DeliveryPartnerClientTest {
 
+    private static final String PARTNER_BASE_URL = "http://partner.test";
+
     @Autowired
     private DeliveryPartnerClient client;
 
@@ -54,7 +56,7 @@ class DeliveryPartnerClientTest {
 
     @Test
     void booksADeliveryWithApiKeyAndJsonBody() {
-        partner.expect(requestTo("/v1/deliveries"))
+        partner.expect(requestTo(PARTNER_BASE_URL + "/v1/deliveries"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("X-Api-Key", "test-key"))
                 .andExpect(content().json("""
@@ -73,7 +75,7 @@ class DeliveryPartnerClientTest {
 
     @Test
     void unknownDeliveryBecomesDeliveryNotFound() {
-        partner.expect(requestTo("/v1/deliveries/QR-999"))
+        partner.expect(requestTo(PARTNER_BASE_URL + "/v1/deliveries/QR-999"))
                 .andRespond(withStatus(HttpStatus.NOT_FOUND));
 
         assertThatThrownBy(() -> client.trackDelivery("QR-999")).isInstanceOf(DeliveryNotFoundException.class);
@@ -81,14 +83,14 @@ class DeliveryPartnerClientTest {
 
     @Test
     void partnerServerErrorBecomesPartnerUnavailable() {
-        partner.expect(requestTo("/v1/deliveries/QR-101")).andRespond(withServerError());
+        partner.expect(requestTo(PARTNER_BASE_URL + "/v1/deliveries/QR-101")).andRespond(withServerError());
 
         assertThatThrownBy(() -> client.trackDelivery("QR-101")).isInstanceOf(PartnerUnavailableException.class);
     }
 
     @Test
     void timeoutBecomesPartnerUnavailable() {
-        partner.expect(requestTo("/v1/riders"))
+        partner.expect(requestTo(PARTNER_BASE_URL + "/v1/riders"))
                 .andRespond(withException(new SocketTimeoutException("Read timed out")));
 
         assertThatThrownBy(() -> client.availableRiders()).isInstanceOf(PartnerUnavailableException.class);
@@ -96,7 +98,7 @@ class DeliveryPartnerClientTest {
 
     @Test
     void readsAJsonArrayOfRiders() {
-        partner.expect(requestTo("/v1/riders")).andRespond(withSuccess("""
+        partner.expect(requestTo(PARTNER_BASE_URL + "/v1/riders")).andRespond(withSuccess("""
                 [{"name":"Raju","area":"Ameerpet","available":true},
                  {"name":"Suresh","area":"Kukatpally","available":true},
                  {"name":"Lakshmi","area":"Madhapur","available":false}]
