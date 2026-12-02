@@ -94,20 +94,36 @@ Once started, the app listens on `http://localhost:8080`.
 
 ## OpenTelemetry observability
 
-Start the local Grafana LGTM (Loki, Grafana, Tempo, and Mimir) container:
+### Run the application and observability stack with Docker Compose
+
+Build the application container image with Spring Boot Buildpacks:
 
 ```bash
+mvn spring-boot:build-image
 docker compose up -d
 ```
 
-Then start the Spring Boot application in another terminal:
-
-```bash
-mvn spring-boot:run
-```
+The Compose file starts the `backendbadi/tiffin-delivery:1.0.0` application image and
+the Grafana LGTM stack. It configures the application to send OTLP data to
+`http://lgtm:4318` inside the Docker network.
 
 Open `http://localhost:3000` for Grafana and `http://localhost:8080/actuator/health`
 for application health.
+
+Stop and remove the containers with:
+
+```bash
+docker compose down
+```
+
+### Run the application locally
+
+Start the local Grafana LGTM container and the Spring Boot application separately:
+
+```bash
+docker compose up -d lgtm
+mvn spring-boot:run
+```
 
 The app sends traces, metrics, and logs to the OTLP HTTP endpoint
 `http://localhost:4318`. Spring Boot adds the signal-specific `/v1/traces`,
@@ -132,12 +148,6 @@ correlation values in the following format:
 
 ```text
 [trace=<trace-id> span=<span-id>]
-```
-
-Stop the observability container with:
-
-```bash
-docker compose down
 ```
 
 ## Try it
