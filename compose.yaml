@@ -9,7 +9,7 @@ services:
       - "127.0.0.1:4318:4318"   # OTLP HTTP  ← Spring Boot sends here
 
   app:
-    image: tiffin-delivery:0.0.1-SNAPSHOT      # the image you built with mvn spring-boot:build-image
+    image: backendbadi/tiffin-delivery:1.0.0  # built with mvn spring-boot:build-image
     depends_on:
       - lgtm
     environment:
