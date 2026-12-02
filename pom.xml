@@ -97,6 +97,20 @@
                     </compilerArgs>
                 </configuration>
             </plugin>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <image>
+                        <!-- our own image name instead of docker.io/library/tiffin-delivery:0.0.1-SNAPSHOT -->
+                        <name>backendbadi/${project.artifactId}:1.0.0</name>
+                        <env>
+                            <!-- Paketo: which Java version to put in the image -->
+                            <BP_JVM_VERSION>25</BP_JVM_VERSION>
+                        </env>
+                    </image>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>

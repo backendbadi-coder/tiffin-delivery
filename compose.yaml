@@ -7,3 +7,14 @@ services:
       - "127.0.0.1:3000:3000"   # Grafana UI
       - "127.0.0.1:4317:4317"   # OTLP gRPC
       - "127.0.0.1:4318:4318"   # OTLP HTTP  ← Spring Boot sends here
+
+  app:
+    image: tiffin-delivery:0.0.1-SNAPSHOT      # the image you built with mvn spring-boot:build-image
+    depends_on:
+      - lgtm
+    environment:
+      # Inside Docker, "localhost" = this container. Use the service name instead:
+      MANAGEMENT_OPENTELEMETRY_OTLP_ENDPOINT: http://lgtm:4318
+    ports:
+      - "127.0.0.1:8080:8080"
+    mem_limit: 1g
