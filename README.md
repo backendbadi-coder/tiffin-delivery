@@ -59,6 +59,7 @@ POST /api/deliveries                 |
 - Creating custom Micrometer observations with `@Observed`
 - Correlating Logback messages with trace and span IDs
 - Running a local Grafana observability stack with Docker Compose
+- [Upgrade safety net: properties migrator, CI check & upgrade checklist](UPGRADE-SAFETY-NET.md)
 
 ## API endpoints
 
