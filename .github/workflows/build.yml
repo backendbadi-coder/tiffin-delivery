@@ -1,0 +1,36 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # 1. Normal build (what goes to production): no migrator
+      - name: Build and test
+        run: mvn -B clean verify
+
+      # 2. Safety net: same tests, with the migrator, failing on ANY old property key
+      - name: Check for old Spring Boot properties
+        run: mvn -B -P properties-migration test
+        env:
+          SPRING_PROPERTIES_MIGRATOR_FAIL: on-warning
+#      - name: Check for old Spring Boot properties (no pom change)
+#        run: |
+#          BOOT_VERSION=$(mvn -q help:evaluate -Dexpression=project.parent.version -DforceStdout)
+#          mvn -B dependency:copy \
+#            -Dartifact=org.springframework.boot:spring-boot-properties-migrator:$BOOT_VERSION \
+#            -DoutputDirectory=target/migrator
+#          mvn -B test "-Dmaven.test.additionalClasspath=$(ls target/migrator/*.jar)"
+#        env:
+#          SPRING_PROPERTIES_MIGRATOR_FAIL: on-warning
